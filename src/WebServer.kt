@@ -141,4 +141,39 @@ fun main(args: Array<String>) {
 	server.handlers.addAll(handlers)
 
 	server.start(0, false)
+
+	val actualPort = server.myServerSocket?.localPort ?: port
+	val inetAddr = server.myServerSocket?.inetAddress
+	if (inetAddr == null || inetAddr.isAnyLocalAddress) {
+		println("Listening on:")
+		println("  http://localhost:$actualPort")
+		try {
+			val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+			if (interfaces != null) {
+				for (iface in interfaces) {
+					if (iface.isUp && !iface.isLoopback) {
+						for (addr in iface.inetAddresses) {
+							if (!addr.isLinkLocalAddress) {
+								val hostAddress = if (addr is java.net.Inet6Address) {
+									"[${addr.hostAddress}]"
+								} else {
+									addr.hostAddress
+								}
+								println("  http://$hostAddress:$actualPort")
+							}
+						}
+					}
+				}
+			}
+		} catch (e: Exception) {
+			// ignore
+		}
+	} else {
+		val hostAddress = if (inetAddr is java.net.Inet6Address) {
+			"[${inetAddr.hostAddress}]"
+		} else {
+			inetAddr.hostAddress
+		}
+		println("Listening on http://$hostAddress:$actualPort")
+	}
 }
