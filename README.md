@@ -29,12 +29,28 @@ A lightweight, modern web server built in Kotlin with directory browsing and med
 - Responsive Layout - Touch-friendly on mobile devices
 
 # Usage
-- Serve current directory
-	- java -jar webserver.jar
-- Serve specific directory
-	- java -jar webserver.jar /path/to/directory
-- Server on a specific port
-    - java -jar webserver.jar -p 8080 /path/to/directory
+- Build executable fat JAR with Gradle:
+	- `./gradlew fatJar` (generates `build/libs/WebServer.jar`)
+	- `./gradlew build` (runs tests and generates `build/libs/WebServer.jar` and `build/libs/WebServer-1.0-SNAPSHOT.jar`)
+- Run directly via Gradle:
+	- `./gradlew run`
+	- `./gradlew run --args="-p 8080 /path/to/directory"`
+	- `./gradlew run --args="archive.pack"`
+	- `./gradlew run --args="archive.epack"`
+	- `./gradlew run --args="archive.zip"`
+- Run JAR directly:
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar [options] [target]`
+- Serve specific directory:
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar /path/to/directory`
+- Serve a pack file (.pack):
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar archive.pack`
+- Serve an encrypted pack file (.epack):
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar archive.epack` (prompts for password)
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar --password secret archive.epack`
+- Serve a ZIP file (.zip):
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar archive.zip`
+- Serve on a specific port:
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar -p 8080 /path/to/directory`
 
 No external dependencies for core functionality
 Responsive HTML5 interface with vanilla JavaScript
