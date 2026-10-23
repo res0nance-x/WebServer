@@ -116,7 +116,7 @@ class WebServerTest {
 		val decryptSeq = EncryptedSequence.createSequence(pass)
 		val encryptedSource = EncryptedSource(decryptSeq, FileSource(epackFile))
 		val pack = BinaryPack(encryptedSource)
-		assertEquals(1, pack.keys.size)
+		assertEquals(1, pack.count())
 
 		val server = WebServer("localhost", 0, File(tempDir, "tmp"))
 		server.handlers.add(HandlerFactory.createLogRouter())
@@ -129,6 +129,49 @@ class WebServerTest {
 			val (code, body) = httpGet("http://localhost:$port/secret.txt")
 			assertEquals(200, code)
 			assertEquals("Confidential data!", body)
+		} finally {
+			server.stop()
+		}
+	}
+
+	@Test
+	fun testDirectoryServing(@TempDir tempDir: File) {
+		val file1 = File(tempDir, "hello.txt").apply { writeText("Hello from directory!") }
+		val subDir = File(tempDir, "subfolder").apply { mkdirs() }
+		val nestedFile = File(subDir, "nested.txt").apply { writeText("Nested file content") }
+
+		val server = WebServer("localhost", 0, File(tempDir, "tmp"))
+		server.handlers.add(HandlerFactory.createLogRouter())
+		server.handlers.add(HandlerFactory.createDirectoryRouter(tempDir, "/"))
+
+		server.start(0, false)
+		val port = server.myServerSocket.localPort
+		try {
+			// Root directory listing
+			val (dirCode, dirBody) = httpGet("http://localhost:$port/")
+			assertEquals(200, dirCode)
+			assertTrue(dirBody.contains("hello.txt"))
+			assertTrue(dirBody.contains("subfolder/"))
+
+			// Raw file view
+			val (fileCode, fileBody) = httpGet("http://localhost:$port/hello.txt")
+			assertEquals(200, fileCode)
+			assertEquals("Hello from directory!", fileBody)
+
+			// Subdirectory listing
+			val (subCode, subBody) = httpGet("http://localhost:$port/subfolder/")
+			assertEquals(200, subCode)
+			assertTrue(subBody.contains("nested.txt"))
+			assertTrue(subBody.contains("../"))
+
+			// Raw nested file view
+			val (nestedCode, nestedBody) = httpGet("http://localhost:$port/subfolder/nested.txt")
+			assertEquals(200, nestedCode)
+			assertEquals("Nested file content", nestedBody)
+
+			// Missing file returns 404
+			val (missingCode, _) = httpGet("http://localhost:$port/missing.txt")
+			assertEquals(404, missingCode)
 		} finally {
 			server.stop()
 		}

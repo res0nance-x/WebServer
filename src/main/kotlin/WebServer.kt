@@ -1,4 +1,5 @@
 import r3.content.BinaryContent
+import r3.content.Content
 import r3.encryption.EncryptedSource
 import r3.hash.hash256
 import r3.http.ContentHandler
@@ -6,10 +7,7 @@ import r3.http.HandlerFactory
 import r3.http.WebServer
 import r3.io.consistentFile
 import r3.math.EncryptedSequence
-import r3.pack.BinaryPack
-import r3.pack.Pack
-import r3.pack.RAMPack
-import r3.pack.ZipPack
+import r3.pack.*
 import r3.pke.Password256
 import r3.source.FileSource
 import java.io.File
@@ -32,8 +30,7 @@ private fun getDefaultTemplatePack(): Pack? {
 	val stream = Thread.currentThread().contextClassLoader?.getResourceAsStream(resourcePath)
 		?: WebServer::class.java.classLoader.getResourceAsStream(resourcePath)
 	val bytes = stream?.use { it.readBytes() } ?: return null
-	val pack = RAMPack()
-	pack["index.html"] = BinaryContent(bytes, "index.html", "html")
+	val pack = RAMPack(listOf<Content>(BinaryContent(bytes, "index.html", "html")))
 	return pack
 }
 
@@ -71,7 +68,7 @@ private fun openAsPack(file: File, passwordStr: String?): Pack? {
 				val encryptedSrc = EncryptedSource(sequence, FileSource(file))
 				val pack = BinaryPack(encryptedSrc)
 				// Validate decryption by touching keys
-				pack.keys.size
+				pack.count()
 				pack
 			} catch (e: Exception) {
 				System.err.println("Error: Failed to open encrypted pack (invalid password or corrupted file): ${e.message}")
@@ -93,7 +90,6 @@ fun main(args: Array<String>) {
 	var port = 80
 	var password: String? = null
 	var showHelp = false
-
 	fun printUsage() {
 		println("Usage: WebServer [options] [directory | archive.pack | archive.epack | archive.zip]")
 		println("Options:")
@@ -148,7 +144,6 @@ fun main(args: Array<String>) {
 					System.err.println("Warning: --host provided but no host value found; keeping default (null)")
 				}
 			}
-
 			// '-h' is ambiguous: if followed by a non-option it's the host, otherwise treat as help
 			a == "-h" -> {
 				if (idx + 1 < args.size && !args[idx + 1].startsWith("-")) {
@@ -216,14 +211,12 @@ fun main(args: Array<String>) {
 		printUsage()
 		return
 	}
-
 	// Normalize target path and verify it exists
 	val targetFile: File = File(target).consistentFile()
 	if (!targetFile.exists()) {
 		System.err.println("Error: Specified target '$target' does not exist.")
 		return
 	}
-
 	val handlers: List<ContentHandler> = if (pipelineInput != null) {
 		println("Loading dynamic pipeline: $pipelineInput")
 		r3.http.buildPipelineFromCli(pipelineInput)
@@ -235,7 +228,7 @@ fun main(args: Array<String>) {
 		)
 	} else if (targetFile.isFile) {
 		val pack = openAsPack(targetFile, password) ?: return
-		println("Serving pack '${targetFile.name}' (${pack.keys.size} items)")
+		println("Serving pack '${targetFile.name}' (${pack.count()} items)")
 		val packHandlers = mutableListOf<ContentHandler>()
 		packHandlers.add(HandlerFactory.createLogRouter())
 		packHandlers.add(HandlerFactory.createWelcomeHandler())
@@ -262,7 +255,6 @@ fun main(args: Array<String>) {
 	server.handlers.addAll(handlers)
 
 	server.start(0, false)
-
 	val actualPort = server.myServerSocket?.localPort ?: port
 	val inetAddr = server.myServerSocket?.inetAddress
 	if (inetAddr == null || inetAddr.isAnyLocalAddress) {
