@@ -176,4 +176,100 @@ class WebServerTest {
 			server.stop()
 		}
 	}
+
+	@Test
+	fun testZipPackLooseServing(@TempDir tempDir: File) {
+		val zipFile = File(tempDir, "loose_test.zip")
+		ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+			zos.putNextEntry(ZipEntry("archive_root/sub/hello.txt"))
+			zos.write("Hello from nested archive!".toByteArray())
+			zos.closeEntry()
+
+			zos.putNextEntry(ZipEntry("media/my_song_1_.mp3"))
+			zos.write("Audio data".toByteArray())
+			zos.closeEntry()
+		}
+
+		val pack = ZipPack(zipFile, stripCommonRoot = false)
+		val server = WebServer("localhost", 0, File(tempDir, "tmp"))
+		server.handlers.add(HandlerFactory.createLogRouter())
+		server.handlers.add(HandlerFactory.createWelcomeHandler())
+		server.handlers.add(HandlerFactory.createPackHandler(pack, loose = true))
+
+		server.start(0, false)
+		val port = server.myServerSocket.localPort
+		try {
+			// Case-insensitive match on full path
+			val (c1, b1) = httpGet("http://localhost:$port/ARCHIVE_ROOT/SUB/HELLO.TXT")
+			assertEquals(200, c1)
+			assertEquals("Hello from nested archive!", b1)
+
+			// Missing start path (URL missing archive_root/)
+			val (c2, b2) = httpGet("http://localhost:$port/sub/hello.txt")
+			assertEquals(200, c2)
+			assertEquals("Hello from nested archive!", b2)
+
+			// Simple filename match (just hello.txt)
+			val (c3, b3) = httpGet("http://localhost:$port/hello.txt")
+			assertEquals(200, c3)
+			assertEquals("Hello from nested archive!", b3)
+
+			// Extra start path (URL has extra prefix /site/v1/)
+			val (c4, b4) = httpGet("http://localhost:$port/site/v1/archive_root/sub/hello.txt")
+			assertEquals(200, c4)
+			assertEquals("Hello from nested archive!", b4)
+
+			// URL encoding escape conversion to underscore (%20 and %28 %29)
+			val (c5, b5) = httpGet("http://localhost:$port/media/my%20song%281%29.mp3")
+			assertEquals(200, c5)
+			assertEquals("Audio data", b5)
+
+			// Non-existent file still returns 404
+			val (c6, _) = httpGet("http://localhost:$port/missing_file.txt")
+			assertEquals(404, c6)
+		} finally {
+			server.stop()
+			pack.close()
+		}
+	}
+
+	@Test
+	fun testDirectoryLooseServing(@TempDir tempDir: File) {
+		val subDir = File(tempDir, "subfolder").apply { mkdirs() }
+		File(subDir, "document_1.txt").apply { writeText("Loose directory document") }
+
+		val server = WebServer("localhost", 0, File(tempDir, "tmp"))
+		server.handlers.add(HandlerFactory.createLogRouter())
+		server.handlers.add(HandlerFactory.createDirectoryRouter(tempDir, "/", loose = true))
+
+		server.start(0, false)
+		val port = server.myServerSocket.localPort
+		try {
+			// Case insensitive match
+			val (c1, b1) = httpGet("http://localhost:$port/SUBFOLDER/DOCUMENT_1.TXT")
+			assertEquals(200, c1)
+			assertEquals("Loose directory document", b1)
+
+			// Missing start path / simple filename match
+			val (c2, b2) = httpGet("http://localhost:$port/document_1.txt")
+			assertEquals(200, c2)
+			assertEquals("Loose directory document", b2)
+
+			// URL escape to underscore: document%201.txt -> document_1.txt
+			val (c3, b3) = httpGet("http://localhost:$port/document%201.txt")
+			assertEquals(200, c3)
+			assertEquals("Loose directory document", b3)
+
+			// Extra start path
+			val (c4, b4) = httpGet("http://localhost:$port/extra/start/subfolder/document_1.txt")
+			assertEquals(200, c4)
+			assertEquals("Loose directory document", b4)
+
+			// 404 for non-existent
+			val (c5, _) = httpGet("http://localhost:$port/nonexistent.txt")
+			assertEquals(404, c5)
+		} finally {
+			server.stop()
+		}
+	}
 }

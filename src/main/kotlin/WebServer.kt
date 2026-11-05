@@ -90,12 +90,14 @@ fun main(args: Array<String>) {
 	var port = 80
 	var password: String? = null
 	var showHelp = false
+	var loose = false
 	fun printUsage() {
 		println("Usage: WebServer [options] [directory | archive.pack | archive.epack | archive.zip]")
 		println("Options:")
 		println("  --host HOST, -h HOST         Set the host to bind (optional). If '-h' is provided without a value it will show this help.")
 		println("  --port PORT, -p PORT         Set the port to listen on (default 80)")
 		println("  --password PASS, --pass PASS Set the password for encrypted (.epack) files (optional; prompts if omitted)")
+		println("  --loose, -l                  Forgiving URL matching (case-insensitive, ignore URL encoding escapes, path robust)")
 		println("  -?, --help, help, ?          Show this help message")
 		println()
 		println("Notes:")
@@ -196,6 +198,14 @@ fun main(args: Array<String>) {
 				}
 			}
 
+			a == "--loose" || a == "-l" || a == "--loose=true" -> {
+				loose = true
+			}
+
+			a == "--loose=false" -> {
+				loose = false
+			}
+
 			else -> {
 				// unknown option - print usage and exit
 				System.err.println("Unrecognized option: '$a'")
@@ -221,18 +231,18 @@ fun main(args: Array<String>) {
 		println("Loading dynamic pipeline: $pipelineInput")
 		r3.http.buildPipelineFromCli(pipelineInput)
 	} else if (targetFile.isDirectory) {
-		println("Serving directory: ${targetFile.absolutePath}")
+		println("Serving directory: ${targetFile.absolutePath}${if (loose) " [loose matching]" else ""}")
 		listOf(
 			HandlerFactory.createLogRouter(),
-			HandlerFactory.createDirectoryRouter(targetFile, "/")
+			HandlerFactory.createDirectoryRouter(targetFile, "/", loose = loose)
 		)
 	} else if (targetFile.isFile) {
 		val pack = openAsPack(targetFile, password) ?: return
-		println("Serving pack '${targetFile.name}' (${pack.count()} items)")
+		println("Serving pack '${targetFile.name}' (${pack.count()} items)${if (loose) " [loose matching]" else ""}")
 		val packHandlers = mutableListOf<ContentHandler>()
 		packHandlers.add(HandlerFactory.createLogRouter())
 		packHandlers.add(HandlerFactory.createWelcomeHandler())
-		packHandlers.add(HandlerFactory.createPackHandler(pack))
+		packHandlers.add(HandlerFactory.createPackHandler(pack, loose = loose))
 		getDefaultTemplatePack()?.let { templatePack ->
 			packHandlers.add(HandlerFactory.createPackHandler(templatePack))
 		}

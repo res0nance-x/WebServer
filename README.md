@@ -49,6 +49,9 @@ A lightweight, modern web server built in Kotlin with directory browsing and med
 	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar --password secret archive.epack`
 - Serve a ZIP file (.zip):
 	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar archive.zip`
+- Serve with forgiving/loose URL matching (handles case differences, URL escapes, and path mismatches):
+	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar --loose archive.zip`
+	- `./gradlew run --args="--loose archive.zip"`
 - Serve on a specific port:
 	- `java -jar build/libs/WebServer-1.0-SNAPSHOT.jar -p 8080 /path/to/directory`
 
