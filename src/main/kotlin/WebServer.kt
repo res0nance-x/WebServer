@@ -1,3 +1,4 @@
+import org.nanohttpd.protocols.http.response.Response
 import r3.content.BinaryContent
 import r3.content.Content
 import r3.encryption.EncryptedSource
@@ -7,10 +8,16 @@ import r3.http.HandlerFactory
 import r3.http.WebServer
 import r3.io.consistentFile
 import r3.math.EncryptedSequence
+import r3.org.json.JSONObject
 import r3.pack.*
 import r3.pke.Password256
 import r3.source.FileSource
 import java.io.File
+
+internal const val PACK_VIEWER_PATH = "/__pack_viewer__"
+internal const val PACK_VIEWER_INFO_PATH = "/__pack_viewer_info__"
+internal const val PACK_VIEWER_CSP =
+	"default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self';"
 
 private fun readPassword(prompt: String = "Enter password for encrypted pack: "): String {
 	val console = System.console()
@@ -25,13 +32,48 @@ private fun readPassword(prompt: String = "Enter password for encrypted pack: ")
 	return readlnOrNull() ?: ""
 }
 
-private fun getDefaultTemplatePack(): Pack? {
+internal fun loadPackViewerHtmlBytes(): ByteArray? {
 	val resourcePath = "playlist/index.html"
 	val stream = Thread.currentThread().contextClassLoader?.getResourceAsStream(resourcePath)
 		?: WebServer::class.java.classLoader.getResourceAsStream(resourcePath)
-	val bytes = stream?.use { it.readBytes() } ?: return null
-	val pack = RAMPack(listOf<Content>(BinaryContent(bytes, "index.html", "html")))
-	return pack
+	return stream?.use { it.readBytes() }
+}
+
+internal fun createPackViewerHandlers(
+	pack: Pack,
+	packName: String,
+	loose: Boolean = false
+): List<ContentHandler> {
+	val viewerBytes = loadPackViewerHtmlBytes()
+	fun viewerContent(): BinaryContent? = viewerBytes?.let { BinaryContent(it, "index.html", "html") }
+	val infoBytes = JSONObject().put("name", packName).toString().toByteArray(Charsets.UTF_8)
+
+	return listOf(
+		HandlerFactory.createLogRouter(),
+		object : ContentHandler {
+			override fun handle(header: JSONObject, content: Content?): Content? {
+				return when (header.optString("path", "")) {
+					"/", PACK_VIEWER_PATH -> viewerContent()
+					PACK_VIEWER_INFO_PATH -> BinaryContent(infoBytes, "pack_info.json", "json")
+					else -> null
+				}
+			}
+
+			override fun onResponse(header: JSONObject, response: Response) {
+				if (header.optString("path", "") == PACK_VIEWER_PATH) {
+					response.addHeader("Content-Security-Policy", PACK_VIEWER_CSP)
+				}
+			}
+		},
+		HandlerFactory.createPackHandler(pack, loose = loose),
+		ContentHandler { header, _ ->
+			if (header.optString("path", "") == "/index.html") {
+				viewerContent()
+			} else {
+				null
+			}
+		}
+	)
 }
 
 private fun openAsPack(file: File, passwordStr: String?): Pack? {
@@ -103,7 +145,7 @@ fun main(args: Array<String>) {
 		println("Notes:")
 		println("  The first non-option argument that is not 'help' or '?' is treated as the target to serve.")
 		println("  Supported targets:")
-		println("    - Directory: served via directory browser")
+		println("    - Directory: served via Pack Viewer (website, directory listing, slideshow)")
 		println("    - .zip: served as a ZIP archive pack")
 		println("    - .pack: served as an unencrypted binary pack")
 		println("    - .epack: served as an encrypted binary pack (password required)")
@@ -231,22 +273,14 @@ fun main(args: Array<String>) {
 		println("Loading dynamic pipeline: $pipelineInput")
 		r3.http.buildPipelineFromCli(pipelineInput)
 	} else if (targetFile.isDirectory) {
+		val displayName = targetFile.name.ifBlank { targetFile.absolutePath }
+		val dirPack = DirPack(targetFile)
 		println("Serving directory: ${targetFile.absolutePath}${if (loose) " [loose matching]" else ""}")
-		listOf(
-			HandlerFactory.createLogRouter(),
-			HandlerFactory.createDirectoryRouter(targetFile, "/", loose = loose)
-		)
+		createPackViewerHandlers(dirPack, displayName, loose = loose)
 	} else if (targetFile.isFile) {
 		val pack = openAsPack(targetFile, password) ?: return
 		println("Serving pack '${targetFile.name}' (${pack.count()} items)${if (loose) " [loose matching]" else ""}")
-		val packHandlers = mutableListOf<ContentHandler>()
-		packHandlers.add(HandlerFactory.createLogRouter())
-		packHandlers.add(HandlerFactory.createWelcomeHandler())
-		packHandlers.add(HandlerFactory.createPackHandler(pack, loose = loose))
-		getDefaultTemplatePack()?.let { templatePack ->
-			packHandlers.add(HandlerFactory.createPackHandler(templatePack))
-		}
-		packHandlers
+		createPackViewerHandlers(pack, targetFile.name, loose = loose)
 	} else {
 		System.err.println("Error: Specified target '$target' is neither a regular directory nor a file.")
 		return

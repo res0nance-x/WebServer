@@ -1,32 +1,27 @@
 # Local Web Server
-A lightweight, modern web server built in Kotlin with directory browsing and media streaming capabilities. Intended to be run locally on your LAN for viewing and playing files on other computers/devices.
+A lightweight, modern web server built in Kotlin with the Graffiti Pack Viewer interface for browsing directories and streaming media from folders or pack archives. Intended to be run locally on your LAN for viewing and playing files on other computers/devices.
 
-- Browse files and folders
-- Sort by name, size, or modification date
-- Play audio, video and view images
-- Audio and video files are seekable allowing skipping backwards and forwards.
-- Optional toggle for automatically playing audio, video and viewing images in sequence without intervention.
-	-	Audio Playback - Built-in HTML5 audio player for MP3, FLAC, AAC, OGG, WAV, and WMA files
-	-	Video Playback - Embedded video player for MP4, WebM, and OGV formats
-	-	Image Preview - Direct display of images (JPG, PNG, GIF, WebP, SVG, BMP)
-- View HTML as source, or cntrl-click to open as HTML.
+## Features
+- **Website Detection & Choice Screen**: Automatically detects `index.html` / `index.htm` (at root or inside a single top-level folder) and lets you choose between **View as Website** or **Directory View**, with a quick button to switch back to the website from the directory header
+- **Searchable Directory Listing**: Filter files in real time with AND keywords, `"quoted phrases"`, `size<` / `size>` (`B`, `KB`, `MB`, `GB`), and `date<` / `date>` (`YYYY-MM-DD`, `today`, `yesterday`, `7d`, `24h`)
+- **Direct Raw Access**: Open any file directly via its **Raw** button (or `R` in Slideshow View)
+- **Slideshow & Media Playback** with optional **Auto-play** toggle:
+	- **Audio Playback**: Custom seekable HTML5 audio player with play/pause, 10-second rewind/forward skip, and playback speed controls (`1x`, `1.25x`, `1.5x`, `2x`) for MP3, WAV, OGG, FLAC, M4A, AAC, and OPUS files
+	- **Video Playback**: Embedded video player for MP4, WebM, OGV, MKV, AVI, and MOV formats
+	- **Image Preview**: Direct display of images (PNG, JPG, JPEG, GIF, SVG, WebP, BMP, ICO)
+	- **Text & HTML Previews**: Formatted text viewer and embedded HTML preview stage
+- **Responsive Layout**: Touch-friendly cards and controls across mobile and desktop viewports
 
-## Keyboard Shortcuts & Interactions
-### Mouse Interactions
-- Ctrl+Click (or Cmd+Click on Mac) - Opens HTML files rendered as HTML in browser instead of viewing HTML code
-- Regular Click - view file or mavigate to folder
+## Keyboard Shortcuts
+### Directory View
+- `/` - Focus the search/filter input
+- `Esc` - Clear the active filter (or unfocus the search input)
 
-### Keyboard Navigation
-- Navigate files in the directory list with the up (↑) and down (↓) arrows and then selecting a file or subdirectory with enter.
-- Exit viewing of media by pressing escape.
-- Open media in a seperate tab with ctrl-enter
-	- If you open html in view you will see HTML code. If you open with ctrl-enter it will open it as a webpage. [TODO: Need to add long-click for touch devices later]
-- Go to parent directory with backspace
-
-### Search/Filter
-- Select filter area and start Files and folders are filtered as you type in the search box. Filter is case-insensitive
-- Sort Controls - Click column headers or sort buttons to reorder files
-- Responsive Layout - Touch-friendly on mobile devices
+### Slideshow View
+- `Left Arrow` / `Right Arrow` - Previous / Next item
+- `Space` - Toggle Auto-play slideshow
+- `R` - Open the current item directly (Raw view)
+- `Esc` - Return to Directory View
 
 # Usage
 - Build executable fat JAR with Gradle:
