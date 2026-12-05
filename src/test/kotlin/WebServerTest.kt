@@ -8,14 +8,13 @@ import r3.encryption.EncryptedSink
 import r3.encryption.EncryptedSource
 import r3.hash.hash256
 import r3.http.HandlerFactory
+import r3.http.PackViewer
 import r3.http.WebServer
 import r3.math.EncryptedSequence
 import r3.org.json.JSONArray
 import r3.org.json.JSONObject
 import r3.pack.BinaryPack
 import r3.pack.DirPack
-import r3.pack.Pack
-import r3.pack.RAMPack
 import r3.pack.ZipPack
 import r3.pke.Password256
 import r3.source.FileSink
@@ -145,9 +144,9 @@ class WebServerTest {
 
 	@Test
 	fun testDirectoryServing(@TempDir tempDir: File) {
-		val file1 = File(tempDir, "hello.txt").apply { writeText("Hello from directory!") }
+		File(tempDir, "hello.txt").apply { writeText("Hello from directory!") }
 		val subDir = File(tempDir, "subfolder").apply { mkdirs() }
-		val nestedFile = File(subDir, "nested.txt").apply { writeText("Nested file content") }
+		File(subDir, "nested.txt").apply { writeText("Nested file content") }
 
 		val server = WebServer("localhost", 0, File(tempDir, "tmp"))
 		server.handlers.add(HandlerFactory.createLogRouter())
@@ -316,12 +315,12 @@ class WebServerTest {
 			assertTrue(rootBody.contains("slideshowView"))
 			assertNotNull(rootHeaders.entries.firstOrNull { it.key.equals("Content-Security-Policy", ignoreCase = true) })
 
-			val (viewerCode, viewerBody, viewerHeaders) = httpGetWithHeaders("http://localhost:$port$PACK_VIEWER_PATH")
+			val (viewerCode, viewerBody, viewerHeaders) = httpGetWithHeaders("http://localhost:$port${PackViewer.VIEWER_PATH}")
 			assertEquals(200, viewerCode)
 			assertTrue(viewerBody.contains("graffiti-pack-viewer"))
 			assertNotNull(viewerHeaders.entries.firstOrNull { it.key.equals("Content-Security-Policy", ignoreCase = true) })
 
-			val (infoCode, infoBody) = httpGet("http://localhost:$port$PACK_VIEWER_INFO_PATH")
+			val (infoCode, infoBody) = httpGet("http://localhost:$port${PackViewer.INFO_PATH}")
 			assertEquals(200, infoCode)
 			assertEquals(zipFile.name, JSONObject(infoBody).getString("name"))
 
@@ -368,7 +367,7 @@ class WebServerTest {
 			assertEquals(200, indexCode)
 			assertTrue(indexBody.contains("graffiti-pack-viewer"))
 
-			val (infoCode, infoBody) = httpGet("http://localhost:$port$PACK_VIEWER_INFO_PATH")
+			val (infoCode, infoBody) = httpGet("http://localhost:$port${PackViewer.INFO_PATH}")
 			assertEquals(200, infoCode)
 			assertEquals("media.pack", JSONObject(infoBody).getString("name"))
 
@@ -406,12 +405,12 @@ class WebServerTest {
 			assertTrue(rootBody.contains("graffiti-pack-viewer"))
 			assertNotNull(rootHeaders.entries.firstOrNull { it.key.equals("Content-Security-Policy", ignoreCase = true) })
 
-			val (viewerCode, viewerBody, viewerHeaders) = httpGetWithHeaders("http://localhost:$port$PACK_VIEWER_PATH")
+			val (viewerCode, viewerBody, viewerHeaders) = httpGetWithHeaders("http://localhost:$port${PackViewer.VIEWER_PATH}")
 			assertEquals(200, viewerCode)
 			assertTrue(viewerBody.contains("graffiti-pack-viewer"))
 			assertNotNull(viewerHeaders.entries.firstOrNull { it.key.equals("Content-Security-Policy", ignoreCase = true) })
 
-			val (infoCode, infoBody) = httpGet("http://localhost:$port$PACK_VIEWER_INFO_PATH")
+			val (infoCode, infoBody) = httpGet("http://localhost:$port${PackViewer.INFO_PATH}")
 			assertEquals(200, infoCode)
 			assertEquals(tempDir.name, JSONObject(infoBody).getString("name"))
 
